@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three Model Families, Three Superpowers</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <p class="eyebrow">Hugging Face Transformers &middot; CPU-First Academic Demonstration</p>
+      <h1>Three Model Families, Three Superpowers</h1>
+      <p class="subtitle">
+        Comparing <strong>Encoder</strong> (BERT), <strong>Decoder</strong> (GPT-2), and
+        <strong>Encoder-Decoder</strong> (T5) architectures through live local inference and swap tests.
+      </p>
+      <nav class="section-nav" aria-label="Page sections">
+        <a href="#intro">1. Introduction</a>
+        <a href="#bert">2. Encoder (BERT)</a>
+        <a href="#gpt2">3. Decoder (GPT-2)</a>
+        <a href="#t5">4. Encoder-Decoder (T5)</a>
+        <a href="#swap">5. Swap Test</a>
+        <a href="#comparison">6. Comparison Table</a>
+        <a href="#conclusion">7. Takeaways</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Status & Global Controls -->
+    <section class="status-panel card" aria-label="Model loading status and execution controls">
+      <div class="status-header">
+        <div>
+          <h2>Runtime &amp; Model Loading Status</h2>
+          <p class="muted">
+            Models are loaded lazily on CPU only when requested and evicted automatically if needed to protect RAM.
+            First download may take a moment.
+          </p>
+        </div>
+        <div class="global-actions">
+          <label class="mode-select-label">
+            Mode:
+            <select id="execution-mode">
+              <option value="local" selected>Local CPU (Primary)</option>
+              <option value="auto">Local CPU + HF API Fallback</option>
+              <option value="api">HF Inference API Only</option>
+            </select>
+          </label>
+          <button id="btn-run-all" class="btn btn-primary" type="button">
+            Run All Three Main Demos
+          </button>
+          <button id="btn-refresh-status" class="btn btn-secondary" type="button">
+            Refresh Status
+          </button>
+        </div>
+      </div>
+
+      <div id="status-badges" class="status-grid">
+        <div class="status-chip" data-model="bert">
+          <span class="chip-title">BERT (<code>google-bert/bert-base-uncased</code>)</span>
+          <span class="chip-state" id="status-bert">Checking...</span>
+        </div>
+        <div class="status-chip" data-model="gpt2">
+          <span class="chip-title">GPT-2 (<code>openai-community/gpt2</code>)</span>
+          <span class="chip-state" id="status-gpt2">Checking...</span>
+        </div>
+        <div class="status-chip" data-model="t5">
+          <span class="chip-title">T5 (<code>google-t5/t5-small</code>)</span>
+          <span class="chip-state" id="status-t5">Checking...</span>
+        </div>
+        <div class="status-chip" data-model="flan-t5">
+          <span class="chip-title">Flan-T5 Optional (<code>google/flan-t5-small</code>)</span>
+          <span class="chip-state" id="status-flan-t5">Checking...</span>
+        </div>
+      </div>
+      <p id="runtime-meta" class="runtime-meta muted"></p>
+      <div id="run-all-status" class="inline-notice" hidden></div>
+    </section>
+
+    <!-- 1. Project Introduction -->
+    <section id="intro" class="card">
+      <h2>1. Project Introduction</h2>
+      <p>
+        Modern Transformer models are built from two core building blocks: an <strong>Encoder</strong> that reads
+        input tokens with bidirectional context and a <strong>Decoder</strong> that generates tokens from left to
+        right. Choosing which blocks to include creates three distinct model families, each with a clear architectural
+        superpower:
+      </p>
+      <ul class="bullet-list">
+        <li><strong>Encoder &ndash; BERT:</strong> <em>Understands context</em> using bidirectional self-attention across the entire input sequence.</li>
+        <li><strong>Decoder &ndash; GPT-2:</strong> <em>Generates text</em> autoregressively using causal (left-to-right) self-attention.</li>
+        <li><strong>Encoder-Decoder &ndash; T5:</strong> <em>Transforms text</em> by encoding the full input and decoding a target sequence via cross-attention.</li>
+      </ul>
+      <p class="note-box">
+        Every prediction shown below is computed live by real pretrained Hugging Face checkpoints—never hardcoded or simulated.
+      </p>
+    </section>
+
+    <!-- 2. Encoder - BERT -->
+    <section id="bert" class="card">
+      <div class="section-title-row">
+        <div>
+          <span class="badge badge-encoder">Encoder Family</span>
+          <h2>2. BERT &mdash; Context Understanding (<code>google-bert/bert-base-uncased</code>)</h2>
+        </div>
+        <span class="pipeline-tag">Pipeline: <code>fill-mask</code></span>
+      </div>
+
+      <p class="explanation">
+        BERT is trained with <strong>Masked Language Modeling (MLM)</strong>. Because every token can attend to both
+        its left and right neighbors (bidirectional self-attention), BERT excels at inferring missing words from
+        surrounding sentence context.
+      </p>
+
+      <div class="io-grid">
+        <div class="io-box">
+          <h3>Input</h3>
+          <label for="bert-input">Sentence containing one <code>[MASK]</code> token:</label>
+          <textarea id="bert-input" rows="3">{{ defaults.bert_input }}</textarea>
+          <div class="controls-row">
+            <button id="btn-run-bert" class="btn btn-primary" type="button">Run BERT Fill-Mask</button>
+            <button class="btn btn-link" type="button" data-reset="bert-input" data-default="{{ defaults.bert_input }}">Reset default</button>
+          </div>
+        </div>
+
+        <div class="io-box">
+          <div class="output-header">
+            <h3>Output</h3>
+            <span class="source-pill" id="bert-source" hidden></span>
+          </div>
+          <div id="bert-loading" class="loading-box" hidden>
+            <span class="spinner" aria-hidden="true"></span> Running BERT inference (may download weights on first run)...
+          </div>
+          <div id="bert-error" class="error-box" hidden></div>
+          <div id="bert-output" class="output-body">
+            <p class="muted">Click <strong>Run BERT Fill-Mask</strong> to see the top 5 predictions and probabilities.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Decoder - GPT-2 -->
+    <section id="gpt2" class="card">
+      <div class="section-title-row">
+        <div>
+          <span class="badge badge-decoder">Decoder Family</span>
+          <h2>3. GPT-2 &mdash; Text Generation (<code>openai-community/gpt2</code>)</h2>
+        </div>
+        <span class="pipeline-tag">Pipeline: <code>text-generation</code></span>
+      </div>
+
+      <p class="explanation">
+        GPT-2 uses <strong>causal (masked) self-attention</strong>: each position can only see earlier tokens to its
+        left. This unidirectional mask matches next-token prediction, making decoders natural text generators. Here we
+        use deterministic greedy decoding (<code>do_sample=False</code>) for reproducibility; factual accuracy is not guaranteed.
+      </p>
+
+      <div class="io-grid">
+        <div class="io-box">
+          <h3>Input</h3>
+          <label for="gpt2-input">Prompt to continue:</label>
+          <textarea id="gpt2-input" rows="3">{{ defaults.gpt2_prompt }}</textarea>
+          <div class="controls-row">
+            <label class="inline-field">
+              Max new tokens:
+              <input id="gpt2-max-tokens" type="number" min="5" max="80" value="25" />
+            </label>
+            <button id="btn-run-gpt2" class="btn btn-primary" type="button">Run GPT-2 Generation</button>
+            <button class="btn btn-link" type="button" data-reset="gpt2-input" data-default="{{ defaults.gpt2_prompt }}">Reset default</button>
+          </div>
+        </div>
+
+        <div class="io-box">
+          <div class="output-header">
+            <h3>Output</h3>
+            <span class="source-pill" id="gpt2-source" hidden></span>
+          </div>
+          <div id="gpt2-loading" class="loading-box" hidden>
+            <span class="spinner" aria-hidden="true"></span> Running GPT-2 inference...
+          </div>
+          <div id="gpt2-error" class="error-box" hidden></div>
+          <div id="gpt2-output" class="output-body">
+            <p class="muted">Click <strong>Run GPT-2 Generation</strong> to observe the continuation and decoding settings.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Encoder-Decoder - T5 -->
+    <section id="t5" class="card">
+      <div class="section-title-row">
+        <div>
+          <span class="badge badge-encdec">Encoder-Decoder Family</span>
+          <h2>4. T5 &mdash; Text Transformation (<code>google-t5/t5-small</code>)</h2>
+        </div>
+        <span class="pipeline-tag">Pipeline: <code>text2text-generation</code></span>
+      </div>
+
+      <p class="explanation">
+        T5 encodes the entire prefixed input with bidirectional self-attention and uses a causal decoder with
+        <strong>cross-attention</strong> to transform that representation into a new sequence (such as translation or
+        summarization).
+      </p>
+      <p class="warning-box">
+        <strong>Academic Note on <code>t5-small</code> Limitations:</strong>
+        <code>google-t5/t5-small</code> (60M parameters) is not guaranteed to produce fluent translations or accurate
+        summaries without task-specific fine-tuning. Actual outputs are shown as generated. You may optionally compare
+        it against instruction-tuned <code>google/flan-t5-small</code> using the explicit checkbox below.
+      </p>
+
+      <div class="controls-row top-spacing">
+        <label class="checkbox-label">
+          <input id="t5-compare-flan" type="checkbox" />
+          Also run <code>google/flan-t5-small</code> as an explicitly labelled instruction-tuned comparison (uses extra RAM/download)
+        </label>
+      </div>
+
+      <!-- Demonstration 1: Translation -->
+      <h3 class="subdemo-heading">Demonstration 1 &ndash; Translation</h3>
+      <div class="io-grid">
+        <div class="io-box">
+          <h3>Input</h3>
+          <label for="t5-trans-input">Translation prompt (prefixed with <code>translate English to French:</code>):</label>
+          <textarea id="t5-trans-input" rows="3">{{ defaults.t5_translation }}</textarea>
+          <div class="controls-row">
+            <button id="btn-run-t5-trans" class="btn btn-primary" type="button">Run T5 Translation</button>
+            <button class="btn btn-link" type="button" data-reset="t5-trans-input" data-default="{{ defaults.t5_translation }}">Reset default</button>
+          </div>
+        </div>
+
+        <div class="io-box">
+          <div class="output-header">
+            <h3>Output</h3>
+            <span class="source-pill" id="t5-trans-source" hidden></span>
+          </div>
+          <div id="t5-trans-loading" class="loading-box" hidden>
+            <span class="spinner" aria-hidden="true"></span> Running T5 translation...
+          </div>
+          <div id="t5-trans-error" class="error-box" hidden></div>
+          <div id="t5-trans-output" class="output-body">
+            <p class="muted">Click <strong>Run T5 Translation</strong> to transform the English sentence.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Demonstration 2: Summarization -->
+      <h3 class="subdemo-heading">Demonstration 2 &ndash; Summarization</h3>
+      <div class="io-grid">
+        <div class="io-box">
+          <h3>Input</h3>
+          <label for="t5-sum-input">Paragraph prefixed with <code>summarize:</code>:</label>
+          <textarea id="t5-sum-input" rows="5">{{ defaults.t5_summarization }}</textarea>
+          <div class="controls-row">
+            <button id="btn-run-t5-sum" class="btn btn-primary" type="button">Run T5 Summarization</button>
+            <button class="btn btn-link" type="button" data-reset="t5-sum-input" data-default="{{ defaults.t5_summarization }}">Reset default</button>
+          </div>
+        </div>
+
+        <div class="io-box">
+          <div class="output-header">
+            <h3>Output</h3>
+            <span class="source-pill" id="t5-sum-source" hidden></span>
+          </div>
+          <div id="t5-sum-loading" class="loading-box" hidden>
+            <span class="spinner" aria-hidden="true"></span> Running T5 summarization...
+          </div>
+          <div id="t5-sum-error" class="error-box" hidden></div>
+          <div id="t5-sum-output" class="output-body">
+            <p class="muted">Click <strong>Run T5 Summarization</strong> to condense the paragraph.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Swap Test -->
+    <section id="swap" class="card">
+      <div class="section-title-row">
+        <div>
+          <span class="badge badge-swap">Architecture Boundaries</span>
+          <h2>5. Swap Test &mdash; Giving Models Tasks Outside Their Strengths</h2>
+        </div>
+      </div>
+      <p class="explanation">
+        To see why architecture matters, we intentionally swap the roles of the Encoder (BERT) and Decoder (GPT-2).
+      </p>
+
+      <!-- Swap Test 1 -->
+      <h3 class="subdemo-heading">Swap Test 1: BERT as a Sentence Continuer</h3>
+      <div class="io-grid">
+        <div class="io-box">
+          <h3>Input</h3>
+          <label for="swap-bert-input">Sentence ending with <code>[MASK]</code>:</label>
+          <textarea id="swap-bert-input" rows="2">{{ defaults.swap_bert }}</textarea>
+          <div class="controls-row">
+            <button id="btn-run-swap-bert" class="btn btn-primary" type="button">Run Swap Test 1 (BERT)</button>
+            <button class="btn btn-link" type="button" data-reset="swap-bert-input" data-default="{{ defaults.swap_bert }}">Reset default</button>
+          </div>
+        </div>
+
+        <div class="io-box">
+          <div class="output-header">
+            <h3>Output</h3>
+            <span class="source-pill" id="swap-bert-source" hidden></span>
+          </div>
+          <div id="swap-bert-loading" class="loading-box" hidden>
+            <span class="spinner" aria-hidden="true"></span> Running BERT Swap Test...
+          </div>
+          <div id="swap-bert-error" class="error-box" hidden></div>
+          <div id="swap-bert-output" class="output-body">
+            <p class="muted">Click <strong>Run Swap Test 1</strong> to see why single-slot masking is not open-ended generation.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Swap Test 2 -->
+      <h3 class="subdemo-heading">Swap Test 2: GPT-2 as a Middle-Blank Predictor</h3>
+      <div class="io-grid">
+        <div class="io-box">
+          <h3>Input</h3>
+          <label for="swap-gpt2-input">Sentence with a middle <code>[BLANK]</code> (only text before <code>[BLANK]</code> is passed to GPT-2):</label>
+          <textarea id="swap-gpt2-input" rows="2">{{ defaults.swap_gpt2 }}</textarea>
+          <div class="controls-row">
+            <button id="btn-run-swap-gpt2" class="btn btn-primary" type="button">Run Swap Test 2 (GPT-2)</button>
+            <button class="btn btn-link" type="button" data-reset="swap-gpt2-input" data-default="{{ defaults.swap_gpt2 }}">Reset default</button>
+          </div>
+        </div>
+
+        <div class="io-box">
+          <div class="output-header">
+            <h3>Output</h3>
+            <span class="source-pill" id="swap-gpt2-source" hidden></span>
+          </div>
+          <div id="swap-gpt2-loading" class="loading-box" hidden>
+            <span class="spinner" aria-hidden="true"></span> Running GPT-2 Swap Test...
+          </div>
+          <div id="swap-gpt2-error" class="error-box" hidden></div>
+          <div id="swap-gpt2-output" class="output-body">
+            <p class="muted">Click <strong>Run Swap Test 2</strong> to observe how ignoring right-hand context breaks infilling.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="swap-summary">
+        <h3>Why Each Model Is Less Suitable for the Swapped Task</h3>
+        <div class="swap-compare-grid">
+          <div class="compare-card">
+            <h4>BERT &rarr; Open-Ended Generation</h4>
+            <p>
+              BERT lacks a causal autoregressive decoding mechanism. When given a trailing <code>[MASK]</code>, it only
+              assigns probabilities to individual subword tokens at that fixed slot rather than generating fluent
+              multi-token continuations of arbitrary length.
+            </p>
+          </div>
+          <div class="compare-card">
+            <h4>GPT-2 &rarr; Middle-Blank Infilling</h4>
+            <p>
+              Standard GPT-2 generation uses left-to-right causal attention. Because it cannot read the suffix after
+              <code>[BLANK]</code>, it continues the sentence blindly forward instead of predicting a middle phrase
+              constrained by both sides.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Comparison Table -->
+    <section id="comparison" class="card">
+      <h2>6. Architectural Comparison Table</h2>
+      <div class="table-wrap">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Encoder</th>
+              <th>Decoder</th>
+              <th>Encoder-Decoder</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in comparison_table %}
+            <tr>
+              <th>{{ row.feature }}</th>
+              <td>{{ row.encoder }}</td>
+              <td>{{ row.decoder }}</td>
+              <td>{{ row.encoder_decoder }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-explanation">
+        <h3>Explanation in Academic Terms</h3>
+        <p>
+          The attention pattern determines what information a model can access when processing each token.
+          <strong>Encoder</strong> models such as BERT use bidirectional self-attention, meaning every token observes
+          both preceding and following context simultaneously; this makes them strong at representation and understanding
+          tasks like classification, search, and token-level prediction.
+        </p>
+        <p>
+          <strong>Decoder</strong> models such as GPT-2 restrict attention causally to earlier tokens only, aligning
+          training and inference with sequential left-to-right text generation for chatbots and open-ended writing.
+          <strong>Encoder-Decoder</strong> models such as T5 combine both mechanisms: a bidirectional encoder builds a
+          rich representation of the source input, and a causal decoder uses cross-attention over that encoded source to
+          produce a transformed target sequence, making them well suited for translation and summarization.
+        </p>
+      </div>
+    </section>
+
+    <!-- 7. Key Takeaways and Conclusion -->
+    <section id="conclusion" class="card">
+      <h2>7. Key Takeaways and Conclusion</h2>
+      <ul class="bullet-list">
+        <li><strong>Architecture follows objective:</strong> Attention masking (bidirectional vs. causal vs. cross-attention) directly determines what tasks a Transformer family solves naturally.</li>
+        <li><strong>No single model fits every task without adaptation:</strong> Encoders do not naturally generate long text, and standard causal decoders cannot condition on unseen right-hand context during infilling.</li>
+        <li><strong>Pretraining vs. fine-tuning matters:</strong> Small general-purpose checkpoints like <code>t5-small</code> demonstrate the sequence-to-sequence mechanism clearly, while production reliability often requires instruction tuning (e.g., Flan-T5) or domain fine-tuning.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Three Model Families, Three Superpowers &middot; Built with Flask, PyTorch, and Hugging Face Transformers</p>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
